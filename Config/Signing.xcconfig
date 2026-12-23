@@ -1,0 +1,6 @@
+// 署名の設定。再ビルドで画面収録の権限が外れないよう、固定の証明書を使う。
+// 別の証明書を使うときは Config/Local.xcconfig (Git管理外) で上書きする。
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Tatedori Development
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"
