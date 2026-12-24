@@ -21,40 +21,40 @@ final class CaptureGeometryTests: XCTestCase {
     private let retina = CGRect(x: 0, y: 0, width: 1512, height: 982)
     private let external = CGRect(x: -1920, y: -200, width: 1920, height: 1080)
 
-    private func assertValid(_ rect: CGRect, in screen: CGRect, scale: CGFloat, line: UInt = #line) {
+    private func assertValid(_ rect: CGRect, in screen: CGRect, line: UInt = #line) {
         XCTAssertEqual(rect.width * 16, rect.height * 9, accuracy: 0.0001, line: line)
         XCTAssertTrue(screen.contains(rect), "\(rect)", line: line)
         for value in [rect.minX, rect.minY, rect.width, rect.height] {
-            XCTAssertEqual(value * scale, (value * scale).rounded(), accuracy: 0.0001, line: line)
+            XCTAssertEqual(value, value.rounded(), line: line)
         }
     }
 
     func testFittedStaysInsideScreen() {
-        for (screen, scale) in [(retina, CGFloat(2)), (external, 1), (CGRect(x: 0, y: 0, width: 1080, height: 1920), 1)] {
+        for screen in [retina, external, CGRect(x: 0, y: 0, width: 1080, height: 1920)] {
             for rect in [CGRect(x: -9999, y: -9999, width: 10, height: 10),
                          CGRect(x: 9999, y: 9999, width: 9999, height: 9999),
                          CGRect(x: 10.3, y: 20.7, width: 333.3, height: 1)] {
-                assertValid(CaptureGeometry.fitted(rect, in: screen, scale: scale), in: screen, scale: scale)
+                assertValid(CaptureGeometry.fitted(rect, in: screen), in: screen)
             }
-            assertValid(CaptureGeometry.defaultRect(in: screen, scale: scale), in: screen, scale: scale)
+            assertValid(CaptureGeometry.defaultRect(in: screen), in: screen)
         }
     }
 
     func testPortraitScreenKeepsBorderReachable() {
         let screen = CGRect(x: 0, y: 0, width: 1080, height: 1920)
-        let rect = CaptureGeometry.fitted(screen, in: screen, scale: 1)
+        let rect = CaptureGeometry.fitted(screen, in: screen)
         XCTAssertLessThanOrEqual(rect.width, 1080 - CaptureGeometry.border * 2)
     }
 
     func testResizeKeepsOppositeCorner() {
-        let start = CaptureGeometry.fitted(CGRect(x: 500, y: 200, width: 270, height: 480), in: retina, scale: 2)
+        let start = CaptureGeometry.fitted(CGRect(x: 500, y: 200, width: 270, height: 480), in: retina)
         for corner in CaptureGeometry.Corner.allCases {
             for offset in [CGPoint(x: 60, y: 60), CGPoint(x: -40, y: -90), CGPoint(x: 5000, y: 5000), CGPoint(x: -5000, y: -5000)] {
                 let from = corner.point(of: start)
                 let rect = CaptureGeometry.resized(start, corner: corner,
                                                    to: CGPoint(x: from.x + offset.x, y: from.y + offset.y),
-                                                   in: retina, scale: 2)
-                assertValid(rect, in: retina, scale: 2)
+                                                   in: retina)
+                assertValid(rect, in: retina)
                 XCTAssertGreaterThanOrEqual(rect.width, CaptureGeometry.minimumWidth)
                 XCTAssertEqual(corner.opposite.point(of: rect), corner.opposite.point(of: start))
             }

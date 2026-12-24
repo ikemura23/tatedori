@@ -36,7 +36,16 @@ final class RecordingController: ObservableObject {
     }
 
     func revealSavedFile() {
-        if let savedURL { NSWorkspace.shared.activateFileViewerSelecting([savedURL]) }
+        guard let savedURL else { return }
+        guard FileManager.default.fileExists(atPath: savedURL.path) else {
+            message = "ファイルが見つかりません。移動または削除された可能性があります。"
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([savedURL])
+        // パネルを押してもこのアプリはアクティブにならないため、上の呼び出しだけでは
+        // Finderが作業中のアプリの裏に開く。Finderを明示的に前面へ出す。
+        guard let finder = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.finder") else { return }
+        NSWorkspace.shared.openApplication(at: finder, configuration: NSWorkspace.OpenConfiguration())
     }
 
     func toggle() {

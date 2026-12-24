@@ -43,10 +43,11 @@ final class CaptureFrameWindow: NSPanel {
     // メニューバーを避ける自動調整を止め、画面の端まで置けるようにする。
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
+    /// 枠の位置と大きさを変える唯一の入口。どんな矩形を渡しても、必ず9:16にそろえて画面内に収める。
     func setCaptureRect(_ rect: CGRect, on screen: NSScreen) {
-        captureRect = rect
+        captureRect = CaptureGeometry.fitted(rect, in: screen.frame)
         captureScreen = screen
-        setFrame(rect.insetBy(dx: -CaptureGeometry.border, dy: -CaptureGeometry.border), display: true)
+        setFrame(captureRect.insetBy(dx: -CaptureGeometry.border, dy: -CaptureGeometry.border), display: true)
         onChange?()
     }
 
@@ -59,7 +60,7 @@ final class CaptureFrameWindow: NSPanel {
         let saved = UserDefaults.standard.string(forKey: Self.defaultsKey).map(NSRectFromString) ?? .zero
         let main = NSScreen.screens.first ?? captureScreen
         guard saved.width > 0 else {
-            return setCaptureRect(CaptureGeometry.defaultRect(in: main.frame, scale: main.backingScaleFactor), on: main)
+            return setCaptureRect(CaptureGeometry.defaultRect(in: main.frame), on: main)
         }
         func overlap(_ screen: NSScreen) -> CGFloat {
             let area = screen.frame.intersection(saved)
@@ -67,7 +68,7 @@ final class CaptureFrameWindow: NSPanel {
         }
         let best = NSScreen.screens.max { overlap($0) < overlap($1) }
         let screen = best.flatMap { overlap($0) > 0 ? $0 : nil } ?? main
-        setCaptureRect(CaptureGeometry.fitted(saved, in: screen.frame, scale: screen.backingScaleFactor), on: screen)
+        setCaptureRect(saved, on: screen)
     }
 
     @objc private func screensChanged() {
@@ -128,14 +129,13 @@ private final class CaptureFrameView: NSView {
             // マウスのあるディスプレイへ移す。2つのディスプレイにまたがることはない。
             let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? frameWindow.captureScreen
             rect.origin = CGPoint(x: mouse.x + offset.x, y: mouse.y + offset.y)
-            frameWindow.setCaptureRect(
-                CaptureGeometry.fitted(rect, in: screen.frame, scale: screen.backingScaleFactor), on: screen)
+            frameWindow.setCaptureRect(rect, on: screen)
         case .resize(let corner, let offset):
             let screen = frameWindow.captureScreen
             frameWindow.setCaptureRect(
                 CaptureGeometry.resized(rect, corner: corner,
                                         to: CGPoint(x: mouse.x + offset.x, y: mouse.y + offset.y),
-                                        in: screen.frame, scale: screen.backingScaleFactor), on: screen)
+                                        in: screen.frame), on: screen)
         }
     }
 

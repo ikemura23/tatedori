@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// 枠とパネルの座標計算。矩形はとくに断りがなければAppKitの座標(左下原点、ポイント)。
 ///
-/// 枠の大きさは「9×16を1画素単位で整数倍したもの」に限る。
-/// こうすると比率が正確に9:16になり、枠の端がディスプレイの画素の境目にそろう。
+/// 枠の大きさは9×16ポイントの整数倍、位置は整数ポイントに限る。
+/// macOSはウィンドウを整数ポイントに丸めるので、端数があると表示と録画範囲がずれる。
 enum CaptureGeometry {
     enum Corner: CaseIterable {
         case topLeft, topRight, bottomLeft, bottomRight
@@ -38,31 +38,31 @@ enum CaptureGeometry {
     }
 
     /// 初期位置。ディスプレイの中央に、高さの8割で置く。
-    static func defaultRect(in screen: CGRect, scale: CGFloat) -> CGRect {
-        let size = fittedSize(width: screen.height * 0.8 * 9 / 16, in: screen, scale: scale)
+    static func defaultRect(in screen: CGRect) -> CGRect {
+        let size = fittedSize(width: screen.height * 0.8 * 9 / 16, in: screen)
         return clamped(CGRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2,
-                              width: size.width, height: size.height), in: screen, scale: scale)
+                              width: size.width, height: size.height), in: screen)
     }
 
-    /// 比率と画素の境目をそろえ、ディスプレイ内に収める。
-    static func fitted(_ rect: CGRect, in screen: CGRect, scale: CGFloat) -> CGRect {
-        clamped(CGRect(origin: rect.origin, size: fittedSize(width: rect.width, in: screen, scale: scale)),
-                in: screen, scale: scale)
+    /// 比率を9:16にそろえ、ディスプレイ内に収める。
+    static func fitted(_ rect: CGRect, in screen: CGRect) -> CGRect {
+        clamped(CGRect(origin: rect.origin, size: fittedSize(width: rect.width, in: screen)),
+                in: screen)
     }
 
     /// cornerをpointまでドラッグしたときの矩形。反対側の角は動かさない。
     static func resized(_ rect: CGRect, corner: Corner, to point: CGPoint,
-                        in screen: CGRect, scale: CGFloat) -> CGRect {
+                        in screen: CGRect) -> CGRect {
         let anchor = corner.opposite.point(of: rect)
         let wantedWidth = max(corner.isLeft ? anchor.x - point.x : point.x - anchor.x,
                               (corner.isTop ? point.y - anchor.y : anchor.y - point.y) * 9 / 16)
         let roomX = corner.isLeft ? anchor.x - screen.minX : screen.maxX - anchor.x
         let roomY = corner.isTop ? screen.maxY - anchor.y : anchor.y - screen.minY
-        let size = fittedSize(width: min(wantedWidth, roomX, roomY * 9 / 16), in: screen, scale: scale)
+        let size = fittedSize(width: min(wantedWidth, roomX, roomY * 9 / 16), in: screen)
         let resized = CGRect(x: corner.isLeft ? anchor.x - size.width : anchor.x,
                              y: corner.isTop ? anchor.y : anchor.y - size.height,
                              width: size.width, height: size.height)
-        return clamped(resized, in: screen, scale: scale)
+        return clamped(resized, in: screen)
     }
 
     /// パネルの左下の位置。枠の右、左、下、上の順に余白を探し、なければ枠の下端に重ねる。
@@ -80,15 +80,15 @@ enum CaptureGeometry {
             ?? CGPoint(x: x, y: min(max(rect.minY + gap, visibleFrame.minY), visibleFrame.maxY - size.height))
     }
 
-    private static func fittedSize(width: CGFloat, in screen: CGRect, scale: CGFloat) -> CGSize {
+    private static func fittedSize(width: CGFloat, in screen: CGRect) -> CGSize {
         // 縦長のディスプレイで枠線がすべて画面外に出ると動かせなくなるので、左右は枠線の分を残す。
         let maximum = min(screen.width - border * 2, screen.height * 9 / 16)
-        let units = (min(max(width, minimumWidth), maximum) / 9 * scale + 0.001).rounded(.down)
-        return CGSize(width: units * 9 / scale, height: units * 16 / scale)
+        let units = (min(max(width, minimumWidth), maximum) / 9 + 0.001).rounded(.down)
+        return CGSize(width: units * 9, height: units * 16)
     }
 
-    private static func clamped(_ rect: CGRect, in screen: CGRect, scale: CGFloat) -> CGRect {
-        var origin = CGPoint(x: (rect.minX * scale).rounded() / scale, y: (rect.minY * scale).rounded() / scale)
+    private static func clamped(_ rect: CGRect, in screen: CGRect) -> CGRect {
+        var origin = CGPoint(x: rect.minX.rounded(), y: rect.minY.rounded())
         origin.x = min(max(origin.x, screen.minX), screen.maxX - rect.width)
         origin.y = min(max(origin.y, screen.minY), screen.maxY - rect.height)
         return CGRect(origin: origin, size: rect.size)
